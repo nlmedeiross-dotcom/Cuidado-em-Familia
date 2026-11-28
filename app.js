@@ -86,7 +86,8 @@ onAuthStateChanged(auth, async user => {
     renderRotation();
     listenAppointments();
     renderFamily();
-  } catch(e) { toast("Erro ao carregar perfil. Verifique a configuração do Firebase."); }
+  } catch(e) { console.error("ERRO AO CARREGAR PERFIL:", e);
+toast("Erro ao carregar perfil: " + e.message); }
 });
 
 function renderRotation(){
