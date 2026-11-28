@@ -38,6 +38,7 @@ $("googleLoginBtn").onclick = async () => {
   try {
     console.log("INICIANDO LOGIN GOOGLE");
     await signInWithPopup(auth, googleProvider);
+    console.log("GOOGLE AUTENTICOU:", auth.currentUser?.uid);
     console.log("REDIRECIONAMENTO CONCLUÍDO");
   } catch(e) {
     console.error(e);
