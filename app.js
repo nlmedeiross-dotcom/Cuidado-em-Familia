@@ -142,7 +142,7 @@ function renderFamily() {
   FAMILY_ORDER.forEach(n => {
     const d = document.createElement("div");
     d.className = "item";
-   d.innerHTML = <strong>${n}</strong><span class="tag">Participante</span>;
+   d.innerHTML = '<strong>${n}</strong><span class="tag">Participante</span>';
     $("familyList").append(d);
   });
 }
