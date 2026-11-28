@@ -64,7 +64,7 @@ let calendarDate=new Date();
   console.log("Elementos do calendário não encontrados");
   return;
 }
-  
+console.log("CHEGOU AO OBSERVADOR DE LOGIN");  
 onAuthStateChanged(auth, async user => {
   console.log("ESTADO DA AUTENTICAÇÃO:", user?.uid || "SEM USUÁRIO");
   if (!user) {
