@@ -36,7 +36,9 @@ const toast = msg => { $("toast").textContent=msg; $("toast").classList.add("sho
 
 $("googleLoginBtn").onclick = async () => {
   try {
+    console.log("INICIANDO LOGIN GOOGLE");
     await signInWithRedirect(auth, googleProvider);
+    console.log("REDIRECIONAMENTO CONCLUÍDO");
   } catch(e) {
     console.error(e);
     $("loginMessage").textContent = "Não foi possível entrar com Google. Tente novamente.";
