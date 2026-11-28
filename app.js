@@ -66,6 +66,7 @@ let calendarDate=new Date();
 }
   
 onAuthStateChanged(auth, async user => {
+  console.log("ESTADO DA AUTENTICAÇÃO:", user?.uid || "SEM USUÁRIO");
   if (!user) {
     show("loginView"); show("appView",false); show("logoutBtn",false);
     if(unsubscribeAppointments) unsubscribeAppointments();
