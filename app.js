@@ -55,163 +55,226 @@ document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
   $("tab-"+b.dataset.tab).classList.remove("hidden");
 });
 
-let calendarDate=new Date();
-  let currentAppointments=[];
-  function renderCalendar(items){
-  const grid=$("calendarGrid");
-  const title=$("calendarMonth");
-  if(!grid || !title) {
-  console.log("Elementos do calendário não encontrados");
-  return;
-}
-console.log("CHEGOU AO OBSERVADOR DE LOGIN");  
-onAuthStateChanged(auth, async user => {
-  console.log("ESTADO DA AUTENTICAÇÃO:", user?.uid || "SEM USUÁRIO");
-  if (!user) {
-    show("loginView"); show("appView",false); show("logoutBtn",false);
-    if(unsubscribeAppointments) unsubscribeAppointments();
-    return;
-  }
-  try {
-    const memberSnap = await getDoc(doc(db,"members",user.uid));
-   console.log("UID:", user.uid, "Cadastro encontrado:", memberSnap.exists(), "Dados:", memberSnap.data()); if(!memberSnap.exists() || memberSnap.data().active !== true) {
-  const motivo = !memberSnap.exists()
-    ? "Documento não encontrado"
-    : "Cadastro encontrado, mas active não é true";
+let calendarDate = new Date();
+let currentAppointments = [];
 
-  $("loginMessage").textContent = motivo + " | UID: " + user.uid;
-  await signOut(auth);
-  return;
-}
-    currentMember={uid:user.uid,...memberSnap.data()};
-    show("loginView",false); show("appView"); show("logoutBtn");
-    $("welcomeName").textContent=currentMember.name;
-    $("roleDescription").textContent=currentMember.role==="admin"?"Você é o administrador principal.":"Você pode acompanhar a agenda e registrar compromissos.";
-    show("adminArea",currentMember.role==="admin");
-    renderRotation();
-    listenAppointments();
-    renderFamily();
-  } catch(e) { console.error("ERRO AO CARREGAR PERFIL:", e);
-toast("Erro ao carregar perfil: " + e.message); }
-});
+function renderCalendar(items = currentAppointments) {
+  const grid = $("calendarGrid");
+  const title = $("calendarMonth");
 
-function renderRotation(){
-  const list=$("rotationList"); list.innerHTML="";
-  FAMILY_ORDER.forEach(n=>{const li=document.createElement("li");li.textContent=n;list.append(li);});
-}
-function renderFamily(){
-  $("familyList").innerHTML="";
-  FAMILY_ORDER.forEach(n=>{const d=document.createElement("div");d.className="item";d.innerHTML=`<strong>${n}</strong><span class="tag">Participante</span>`;$("familyList").append(d);});
-}
-function listenAppointments(){
-  if(unsubscribeAppointments) unsubscribeAppointments();
-  const q=query(collection(db,"appointments"),orderBy("date","asc"));
-  unsubscribeAppointments=onSnapshot(q,snap=>{
-    const upcoming=[],history=[];
-    snap.forEach(d=>{const a={id:d.id,...d.data()};(a.date?.toDate && a.date.toDate()<new Date()?history:upcoming).push(a);});
-    renderAppointmentList("appointments",upcoming);
-    renderAppointmentList("historyList",history.reverse());
-   
-    currentAppointments=[...upcoming,...history];
-renderCalendar(currentAppointments);
-  },()=>toast("Não foi possível sincronizar a agenda."));
+  if (!grid || !title) return;
 
+  const now = calendarDate;
+  const today = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
 
-  const now=calendarDate;
-const today=new Date();
-  const year=now.getFullYear();
-  const month=now.getMonth();
-
-  title.textContent=now.toLocaleDateString("pt-BR",{
-    month:"long",
-    year:"numeric"
+  title.textContent = now.toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric"
   });
 
-  grid.innerHTML="";
+  grid.innerHTML = "";
 
-  ["D","S","T","Q","Q","S","S"].forEach(day=>{
-    const el=document.createElement("div");
-    el.className="calendar-weekday";
-    el.textContent=day;
+  ["D","S","T","Q","Q","S","S"].forEach(day => {
+    const el = document.createElement("div");
+    el.className = "calendar-weekday";
+    el.textContent = day;
     grid.appendChild(el);
   });
 
-  const first=new Date(year,month,1).getDay();
-  const total=new Date(year,month+1,0).getDate();
+  const first = new Date(year, month, 1).getDay();
+  const total = new Date(year, month + 1, 0).getDate();
 
-  for(let i=0;i<first;i++){
+  for (let i = 0; i < first; i++) {
     grid.appendChild(document.createElement("div"));
   }
 
-  for(let day=1;day<=total;day++){
-    const el=document.createElement("div");
-    el.className="calendar-day";
-    el.textContent=day;
+  for (let day = 1; day <= total; day++) {
+    const el = document.createElement("div");
+    el.className = "calendar-day";
+    el.textContent = day;
 
-    const hasAppointment=items.some(a=>{
-      if(!a.date?.toDate) return false;
-      const date=a.date.toDate();
-      return date.getFullYear()===year &&
-        date.getMonth()===month &&
-        date.getDate()===day;
+    const hasAppointment = items.some(a => {
+      if (!a.date?.toDate) return false;
+      const date = a.date.toDate();
+      return date.getFullYear() === year &&
+        date.getMonth() === month &&
+        date.getDate() === day;
     });
 
-    if(hasAppointment) el.classList.add("has-appointment");
+    if (hasAppointment) el.classList.add("has-appointment");
 
-    if(day===today.getDate() &&
-   month===today.getMonth() &&
-   year===today.getFullYear()) {
-  el.classList.add("today");
-}
+    if (
+      day === today.getDate() &&
+      month === today.getMonth() &&
+      year === today.getFullYear()
+    ) {
+      el.classList.add("today");
+    }
 
     grid.appendChild(el);
   }
 }
-    $("prevMonth").onclick=()=>{
-  calendarDate.setMonth(calendarDate.getMonth()-1);
-  renderCalendar(currentAppointments);
+
+$("prevMonth").onclick = () => {
+  calendarDate.setMonth(calendarDate.getMonth() - 1);
+  renderCalendar();
 };
 
-$("nextMonth").onclick=()=>{
-  calendarDate.setMonth(calendarDate.getMonth()+1);
-  renderCalendar(currentAppointments);
+$("nextMonth").onclick = () => {
+  calendarDate.setMonth(calendarDate.getMonth() + 1);
+  renderCalendar();
 };
-  
-  const noticesQuery=query(
-  collection(db,"auditLog"),
-  orderBy("at","desc")
-);
 
-onSnapshot(noticesQuery,snap=>{
-  const list=$("notifications-list");
-  if(!list) return;
+function renderRotation() {
+  const list = $("rotationList");
+  list.innerHTML = "";
+  FAMILY_ORDER.forEach(n => {
+    const li = document.createElement("li");
+    li.textContent = n;
+    list.append(li);
+  });
+}
 
-  list.innerHTML="";
-  const notices=[];
+function renderFamily() {
+  $("familyList").innerHTML = "";
+  FAMILY_ORDER.forEach(n => {
+    const d = document.createElement("div");
+    d.className = "item";
+    d.innerHTML = <strong>${n}</strong><span class="tag">Participante</span>;
+    $("familyList").append(d);
+  });
+}
 
-  snap.forEach(item=>{
-    const n=item.data();
-    if(n.action==="attendance_confirmed") notices.push(n);
+function listenAppointments() {
+  if (unsubscribeAppointments) unsubscribeAppointments();
+
+  const q = query(
+    collection(db, "appointments"),
+    orderBy("date", "asc")
+  );
+
+  unsubscribeAppointments = onSnapshot(q, snap => {
+    const upcoming = [];
+    const history = [];
+
+    snap.forEach(d => {
+      const a = {id: d.id, ...d.data()};
+      (a.date?.toDate && a.date.toDate() < new Date()
+        ? history
+        : upcoming).push(a);
+    });
+
+    renderAppointmentList("appointments", upcoming);
+    renderAppointmentList("historyList", history.reverse());
+
+    currentAppointments = [...upcoming, ...history];
+    renderCalendar(currentAppointments);
+  }, e => {
+    console.error("ERRO NA AGENDA:", e);
+    toast("Não foi possível sincronizar a agenda.");
   });
 
-  if(!notices.length){
-    list.textContent="Nenhuma confirmação registrada ainda.";
+  const noticesQuery = query(
+    collection(db, "auditLog"),
+    orderBy("at", "desc")
+  );
+
+  onSnapshot(noticesQuery, snap => {
+    const list = $("notifications-list");
+    if (!list) return;
+
+    list.innerHTML = "";
+    const notices = [];
+
+    snap.forEach(item => {
+      const n = item.data();
+      if (n.action === "attendance_confirmed") notices.push(n);
+    });
+
+    if (!notices.length) {
+      list.textContent = "Nenhuma confirmação registrada ainda.";
+      return;
+    }
+
+    notices.slice(0, 20).forEach(n => {
+      const p = document.createElement("p");
+      const when = n.at?.toDate
+        ? n.at.toDate().toLocaleString("pt-BR")
+        : "";
+
+      p.textContent = (n.byName || n.assignee) +
+        " confirmou presença. Responsável: " +
+        n.assignee + ". " + when;
+
+      list.append(p);
+    });
+  }, e => {
+    console.error("ERRO NOS AVISOS:", e);
+    const list = $("notifications-list");
+    if (list) list.textContent = "Não foi possível carregar os avisos.";
+  });
+}
+
+console.log("CHEGOU AO OBSERVADOR DE LOGIN");
+
+onAuthStateChanged(auth, async user => {
+  console.log("ESTADO DA AUTENTICAÇÃO:", user?.uid || "SEM USUÁRIO");
+
+  if (!user) {
+    show("loginView");
+    show("appView", false);
+    show("logoutBtn", false);
+
+    if (unsubscribeAppointments) unsubscribeAppointments();
     return;
   }
 
-  notices.slice(0,20).forEach(n=>{
-    const p=document.createElement("p");
-    const when=n.at?.toDate
-      ? n.at.toDate().toLocaleString("pt-BR")
-      : "";
+  try {
+    const memberSnap = await getDoc(doc(db, "members", user.uid));
 
-  p.textContent=(n.byName||n.assignee)+" confirmou presença. Responsável: "+n.assignee+". "+when;
-    list.append(p);
-  });
-},()=>{
-  const list=$("notifications-list");
-  if(list) list.textContent="Não foi possível carregar os avisos.";
-});}
+    console.log(
+      "UID:", user.uid,
+      "Cadastro encontrado:", memberSnap.exists(),
+      "Dados:", memberSnap.data()
+    );
+
+    if (!memberSnap.exists() || memberSnap.data().active !== true) {
+      const motivo = !memberSnap.exists()
+        ? "Documento não encontrado"
+        : "Cadastro encontrado, mas active não é true";
+
+      $("loginMessage").textContent = motivo + " | UID: " + user.uid;
+      await signOut(auth);
+      return;
+    }
+
+    currentMember = {uid: user.uid, ...memberSnap.data()};
+
+    show("loginView", false);
+    show("appView");
+    show("logoutBtn");
+
+    $("welcomeName").textContent = currentMember.name;
+    $("roleDescription").textContent =
+      currentMember.role === "admin"
+        ? "Você é o administrador principal."
+        : "Você pode acompanhar a agenda e registrar compromissos.";
+
+    show("adminArea", currentMember.role === "admin");
+
+    renderRotation();
+    listenAppointments();
+    renderFamily();
+
+  } catch(e) {
+    console.error("ERRO AO CARREGAR PERFIL:", e);
+    toast("Erro ao carregar perfil: " + e.message);
+  }
+});
+
+renderCalendar(currentAppointments);
 function renderAppointmentList(target,items){
   const el=$(target);el.innerHTML="";
   if(!items.length){el.innerHTML='<p class="muted">Nenhum registro por enquanto.</p>';return;}
