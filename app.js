@@ -37,7 +37,8 @@ const toast = msg => { $("toast").textContent=msg; $("toast").classList.add("sho
 $("googleLoginBtn").onclick = async () => {
   try {
     console.log("INICIANDO LOGIN GOOGLE");
-    await signInWithPopup(auth, googleProvider);
+    const resultado = await signInWithPopup(auth, googleProvider);
+console.log("USUÁRIO RETORNADO:", resultado.user.uid);
     console.log("GOOGLE AUTENTICOU:", auth.currentUser?.uid);
     console.log("REDIRECIONAMENTO CONCLUÍDO");
   } catch(e) {
