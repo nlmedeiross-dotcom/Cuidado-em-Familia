@@ -13,7 +13,7 @@ const firebaseConfig = {
   appId: "1:222868929019:web:988ee511911843678b735e"
 };
 
-const FAMILY_ORDER = ["Neias","Némerson","Nilton","Nélison","Izanete","Idelma","Ivandra","Ilizandra"];
+let FAMILY_ORDER = ["Neias","Némerson","Nilton","Nélison","Izanete","Idelma","Ivandra","Ilizandra"];
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 getRedirectResult(auth)
@@ -251,7 +251,15 @@ onAuthStateChanged(auth, async user => {
     }
 
     currentMember = {uid: user.uid, ...memberSnap.data()};
+const rotationSnap = await getDoc(doc(db, "settings", "rotation"));
 
+if (rotationSnap.exists()) {
+  const savedOrder = rotationSnap.data().familyOrder;
+
+  if (Array.isArray(savedOrder) && savedOrder.length > 0) {
+    FAMILY_ORDER = savedOrder;
+  }
+}
     show("loginView", false);
     show("appView");
     show("logoutBtn");
