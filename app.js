@@ -358,7 +358,7 @@ function listenAppointments() {
   });
 }
 
-}
+
 
 let unsubscribeReports = null;
 
