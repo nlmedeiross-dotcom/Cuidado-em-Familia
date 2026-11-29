@@ -255,7 +255,7 @@ const returnedTurns = oldReturned.map(name => {
 });
        
         
-nextIndex = redistributionIndex;
+
         tx.set(stateRef, {
           familyOrder: [...FAMILY_ORDER],
           nextIndex,
