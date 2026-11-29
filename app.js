@@ -14,6 +14,7 @@ const firebaseConfig = {
 };
 
 let FAMILY_ORDER = ["Neias","Némerson","Nilton","Nélison","Izanete","Idelma","Ivandra","Ilizandra"];
+let savedFamilyOrder = [...FAMILY_ORDER];
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 getRedirectResult(auth)
@@ -129,12 +130,145 @@ $("nextMonth").onclick = () => {
 
 function renderRotation() {
   const list = $("rotationList");
-  list.innerHTML = "";
-  FAMILY_ORDER.forEach(n => {
-    const li = document.createElement("li");
-    li.textContent = n;
-    list.append(li);
+  const controls = $("rotationAdminControls");
+
+  if (list) {
+    list.innerHTML = "";
+    FAMILY_ORDER.forEach(n => {
+      const li = document.createElement("li");
+      li.textContent = n;
+      list.append(li);
+    });
+  }
+
+  if (!controls) return;
+  controls.innerHTML = "";
+
+  if (!currentMember || currentMember.role !== "admin") return;
+
+  FAMILY_ORDER.forEach((name, index) => {
+    const row = document.createElement("div");
+    row.className = "item";
+
+    const label = document.createElement("strong");
+    label.textContent = (index + 1) + ". " + name;
+
+    const up = document.createElement("button");
+    up.type = "button";
+    up.textContent = "↑";
+    up.disabled = index === 0;
+    up.onclick = () => {
+      [FAMILY_ORDER[index - 1], FAMILY_ORDER[index]] =
+        [FAMILY_ORDER[index], FAMILY_ORDER[index - 1]];
+      renderRotation();
+    };
+
+    const down = document.createElement("button");
+    down.type = "button";
+    down.textContent = "↓";
+    down.disabled = index === FAMILY_ORDER.length - 1;
+    down.onclick = () => {
+      [FAMILY_ORDER[index], FAMILY_ORDER[index + 1]] =
+        [FAMILY_ORDER[index + 1], FAMILY_ORDER[index]];
+      renderRotation();
+    };
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Excluir";
+    remove.onclick = () => {
+      if (!confirm("Retirar " + name + " do rodízio?")) return;
+
+      if (FAMILY_ORDER.length <= 1) {
+        alert("É necessário manter pelo menos um participante.");
+        return;
+      }
+
+      FAMILY_ORDER.splice(index, 1);
+      renderRotation();
+    };
+
+    row.append(label, up, down, remove);
+    controls.append(row);
   });
+
+  const save = document.createElement("button");
+  save.type = "button";
+  save.textContent = "Salvar nova ordem";
+
+  save.onclick = async () => {
+    try {
+      await runTransaction(db, async tx => {
+        const stateRef = doc(db, "settings", "rotation");
+        const snap = await tx.get(stateRef);
+        const data = snap.exists() ? snap.data() : {};
+
+        const oldOrder = Array.isArray(data.familyOrder)
+          ? data.familyOrder
+          : savedFamilyOrder;
+
+        const oldIndex = Number(data.nextIndex || 0);
+        const oldNext = oldOrder.length
+          ? oldOrder[oldIndex % oldOrder.length]
+          : null;
+
+        let nextName = FAMILY_ORDER.includes(oldNext) ? oldNext : null;
+
+        if (!nextName && oldOrder.length) {
+          for (let i = 1; i <= oldOrder.length; i++) {
+            const candidate = oldOrder[(oldIndex + i) % oldOrder.length];
+            if (FAMILY_ORDER.includes(candidate)) {
+              nextName = candidate;
+              break;
+            }
+          }
+        }
+
+        if (!nextName) nextName = FAMILY_ORDER[0];
+
+        const nextIndex = FAMILY_ORDER.indexOf(nextName);
+
+        const oldReturned = Array.isArray(data.returnedTurns)
+          ? data.returnedTurns
+          : [];
+
+        const returnedTurns = oldReturned.map(name => {
+          if (FAMILY_ORDER.includes(name)) return name;
+
+          const oldPosition = oldOrder.indexOf(name);
+
+          if (oldPosition >= 0) {
+            for (let i = 1; i <= oldOrder.length; i++) {
+              const candidate =
+                oldOrder[(oldPosition + i) % oldOrder.length];
+
+              if (FAMILY_ORDER.includes(candidate)) return candidate;
+            }
+          }
+
+          return FAMILY_ORDER[0];
+        });
+
+        tx.set(stateRef, {
+          familyOrder: [...FAMILY_ORDER],
+          nextIndex,
+          returnedTurns,
+          lastAssigned: data.lastAssigned || null,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+      });
+
+      savedFamilyOrder = [...FAMILY_ORDER];
+      toast("Nova ordem do rodízio salva!");
+      renderRotation();
+
+    } catch (e) {
+      console.error("ERRO AO SALVAR RODÍZIO:", e);
+      alert("Não foi possível salvar. Verifique as permissões.");
+    }
+  };
+
+  controls.append(save);
 }
 
 function renderFamily() {
