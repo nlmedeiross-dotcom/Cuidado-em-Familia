@@ -358,6 +358,78 @@ function listenAppointments() {
   });
 }
 
+}
+
+let unsubscribeReports = null;
+
+function listenReports() {
+  if (unsubscribeReports) unsubscribeReports();
+
+  const reportsQuery = query(
+    collection(db, "reports"),
+    orderBy("date", "desc")
+  );
+
+  unsubscribeReports = onSnapshot(reportsQuery, snap => {
+    const list = $("reportsList");
+    if (!list) return;
+
+    list.innerHTML = "";
+
+    if (snap.empty) {
+      list.textContent = "Nenhum relato registrado ainda.";
+      return;
+    }
+
+    snap.forEach(item => {
+      const report = item.data();
+
+      const card = document.createElement("div");
+      card.className = "item";
+
+      const heading = document.createElement("h3");
+      heading.textContent = report.date
+        ? new Date(report.date + "T12:00:00").toLocaleDateString("pt-BR")
+        : "Data não informada";
+
+      const description = document.createElement("p");
+      description.textContent = report.text || "";
+
+      const author = document.createElement("small");
+      author.textContent = "Registrado por: " + (report.createdBy || "Familiar");
+
+      card.append(heading, description, author);
+      list.append(card);
+    });
+  }, error => {
+    console.error("ERRO NOS RELATOS:", error);
+    toast("Não foi possível carregar os relatos.");
+  });
+}
+$("saveReportBtn").onclick = async () => {
+  const date = $("reportDate").value;
+  const reportText = $("reportText").value.trim();
+
+  if (!date || !reportText) {
+    toast("Informe a data e escreva o relato.");
+    return;
+  }
+
+  try {
+    await addDoc(collection(db, "reports"), {
+      date: date,
+      text: reportText,
+      createdBy: currentMember.name,
+      createdAt: serverTimestamp()
+    });
+
+    $("reportText").value = "";
+    toast("Relato salvo para toda a família.");
+  } catch (error) {
+    console.error("ERRO AO SALVAR RELATO:", error);
+    toast("Não foi possível salvar o relato.");
+  }
+};
 console.log("CHEGOU AO OBSERVADOR DE LOGIN");
 
 onAuthStateChanged(auth, async user => {
@@ -369,6 +441,7 @@ onAuthStateChanged(auth, async user => {
     show("logoutBtn", false);
 
     if (unsubscribeAppointments) unsubscribeAppointments();
+    if (unsubscribeReports) unsubscribeReports();
     return;
   }
 
@@ -416,7 +489,7 @@ if (rotationSnap.exists()) {
     renderRotation();
     listenAppointments();
     renderFamily();
-
+listenReports();
   } catch(e) {
     console.error("ERRO AO CARREGAR PERFIL:", e);
     toast("Erro ao carregar perfil: " + e.message);
