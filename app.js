@@ -143,7 +143,11 @@ function renderRotation() {
 
   if (!controls) return;
   controls.innerHTML = "";
-
+console.log("TESTE RODÍZIO:", {
+  controlsEncontrado: !!controls,
+  usuario: currentMember,
+  quantidadeParticipantes: FAMILY_ORDER.length
+});
   if (!currentMember || currentMember.role !== "admin") return;
 
   FAMILY_ORDER.forEach((name, index) => {
