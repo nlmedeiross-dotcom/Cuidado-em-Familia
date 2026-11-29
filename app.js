@@ -235,29 +235,27 @@ console.log("TESTE RODÍZIO:", {
 
         if (!nextName) nextName = FAMILY_ORDER[0];
 
-        const nextIndex = FAMILY_ORDER.indexOf(nextName);
+        let nextIndex = FAMILY_ORDER.indexOf(nextName);
 
         const oldReturned = Array.isArray(data.returnedTurns)
           ? data.returnedTurns
           : [];
 
-        const returnedTurns = oldReturned.map(name => {
-          if (FAMILY_ORDER.includes(name)) return name;
+        let redistributionIndex = nextIndex;
 
-          const oldPosition = oldOrder.indexOf(name);
+const returnedTurns = oldReturned.map(name => {
+  if (FAMILY_ORDER.includes(name)) return name;
 
-          if (oldPosition >= 0) {
-            for (let i = 1; i <= oldOrder.length; i++) {
-              const candidate =
-                oldOrder[(oldPosition + i) % oldOrder.length];
+  const replacement = FAMILY_ORDER[redistributionIndex];
 
-              if (FAMILY_ORDER.includes(candidate)) return candidate;
-            }
-          }
+  redistributionIndex =
+    (redistributionIndex + 1) % FAMILY_ORDER.length;
 
-          return FAMILY_ORDER[0];
-        });
-
+  return replacement;
+});
+       
+        
+nextIndex = redistributionIndex;
         tx.set(stateRef, {
           familyOrder: [...FAMILY_ORDER],
           nextIndex,
