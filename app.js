@@ -181,7 +181,12 @@ console.log("TESTE RODÍZIO:", {
     remove.type = "button";
     remove.textContent = "Excluir";
     remove.onclick = () => {
-      if (!confirm("Retirar " + name + " do rodízio?")) return;
+      if (!confirm(
+  "Deseja retirar " + name + " do rodízio?\n\n" +
+  "Essa pessoa não receberá novos compromissos pela sequência.\n" +
+  "Os compromissos históricos permanecerão registrados.\n\n" +
+  "Confirma a exclusão?"
+)) return;
 
       if (FAMILY_ORDER.length <= 1) {
         alert("É necessário manter pelo menos um participante.");
