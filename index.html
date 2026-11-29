@@ -73,6 +73,7 @@
         <button class="tab" data-tab="rotation">Rodízio</button>
         <button class="tab" data-tab="history">Histórico</button>
         <button class="tab" data-tab="family">Família</button>
+        <button class="tab" data-tab="reports">Relatos</button>
       </nav>
 
       <section id="tab-agenda" class="tabpage">
@@ -109,6 +110,21 @@
 <p>Gerencie a ordem dos participantes do rodízio.</p>
 <div id="rotationAdminControls"></div>
         </div>
+      </section>
+      <section id="tab-reports" class="tabpage hidden">
+        <div class="eyebrow">REGISTROS DA FAMÍLIA</div>
+        <h2>Relatos das consultas e exames</h2>
+
+        <label for="reportDate">Data da consulta ou exame</label>
+        <input type="date" id="reportDate">
+
+        <label for="reportText">Como foi?</label>
+        <textarea id="reportText" rows="5"
+          placeholder="Conte como foi a consulta ou exame..."></textarea>
+
+        <button id="saveReportBtn" type="button">Salvar relato</button>
+
+        <div id="reportsList" class="stack"></div>
       </section>
     </section>
  <section class="card" id="family-notifications">
