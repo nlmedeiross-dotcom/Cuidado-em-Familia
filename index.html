@@ -59,6 +59,21 @@
       </div>
       <p class="hint">Entre com sua conta Google para acessar o aplicativo.</p>
       <button id="googleLoginBtn" type="button">Entrar com Google</button>
+     <div id="accessRequestArea" class="hidden">
+  <h3>Solicitar acesso</h3>
+  <p>Selecione seu nome na lista de participantes.</p>
+
+  <label for="participantNameSelect">Seu nome</label>
+  <select id="participantNameSelect">
+    <option value="">Selecione seu nome</option>
+  </select>
+
+  <button id="requestAccessBtn" type="button">
+    Solicitar acesso
+  </button>
+
+  <div id="accessRequestMessage" class="message"></div>
+</div>
       <div id="loginMessage" class="message" role="status"></div>
     </section>
 
