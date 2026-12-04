@@ -288,6 +288,257 @@ function renderFamily() {
   });
 }
 
+
+async function loadRegisteredMembers() {
+  const list = $("registeredMembersList");
+  if (!list) return;
+
+  list.innerHTML = "Carregando participantes...";
+
+  try {
+    let snap = await getDocs(collection(db, "participantSlots"));
+
+    const existingSlots = new Map();
+
+    snap.forEach(item => {
+      existingSlots.set(item.data().name, item);
+    });
+
+    for (const name of FAMILY_ORDER) {
+      const existingSlot = existingSlots.get(name);
+
+      if (!existingSlot) {
+        await addDoc(collection(db, "participantSlots"), {
+          name,
+          active: true,
+          claimedBy: name === currentMember.name
+            ? currentMember.uid
+            : null,
+          createdAt: serverTimestamp()
+        });
+
+      } else if (name === currentMember.name) {
+        const slotData = existingSlot.data();
+
+        if (!slotData.claimedBy) {
+          await updateDoc(existingSlot.ref, {
+            claimedBy: currentMember.uid
+          });
+        } else if (slotData.claimedBy !== currentMember.uid) {
+          throw new Error(
+            "O nome do administrador já está vinculado a outra conta."
+          );
+        }
+      }
+    }
+
+    snap = await getDocs(collection(db, "participantSlots"));
+
+    list.innerHTML = "";
+
+    snap.forEach(item => {
+      const data = item.data();
+      const row = document.createElement("div");
+      row.className = "item";
+      row.textContent = data.name || "Nome não informado";
+      list.append(row);
+    });
+
+  } catch (error) {
+    console.error("ERRO AO CARREGAR PARTICIPANTES:", error);
+    list.textContent = "Não foi possível carregar os participantes.";
+  }
+}
+async function loadAccessRequests() {
+  const list = $("accessRequestsList");
+  if (!list) return;
+
+  list.innerHTML = "Carregando solicitações...";
+
+  try {
+    const requestsQuery = query(
+      collection(db, "accessRequests"),
+      where("status", "==", "pending")
+    );
+
+    const snap = await getDocs(requestsQuery);
+    list.innerHTML = "";
+
+    if (snap.empty) {
+      list.textContent = "Nenhuma solicitação pendente.";
+      return;
+    }
+
+    snap.forEach(item => {
+      const request = item.data();
+
+      const row = document.createElement("div");
+      row.className = "item";
+
+      const info = document.createElement("p");
+      info.textContent =
+        request.name + " — " + (request.email || "Sem e-mail");
+
+      const approve = document.createElement("button");
+      approve.type = "button";
+      approve.textContent = "Aprovar";
+
+      approve.onclick = async () => {
+        if (!confirm("Aprovar o acesso de " + request.name + "?")) return;
+
+        try {
+          await runTransaction(db, async tx => {
+            const requestRef = doc(db, "accessRequests", item.id);
+            const slotRef = doc(db, "participantSlots", request.slotId);
+            const memberRef = doc(db, "members", request.uid);
+const memberSnap = await tx.get(memberRef);
+
+if (memberSnap.exists()) {
+  throw new Error("Esta conta Google já possui cadastro.");
+}
+            const requestSnap = await tx.get(requestRef);
+            const slotSnap = await tx.get(slotRef);
+
+            if (!requestSnap.exists() || !slotSnap.exists()) {
+              throw new Error("Solicitação ou participante não encontrado.");
+            }
+
+            const slot = slotSnap.data();
+            const currentRequest = requestSnap.data();
+
+            if (currentRequest.status !== "pending" ||
+                slot.active !== true ||
+                slot.claimedBy) {
+              throw new Error("Esta solicitação não está mais disponível.");
+            }
+
+            tx.set(memberRef, {
+              name: slot.name,
+              active: true,
+              role: "member",
+              email: currentRequest.email || ""
+            }, { merge: true });
+
+            tx.update(slotRef, {
+              claimedBy: request.uid
+            });
+
+            tx.update(requestRef, {
+              status: "approved",
+              reviewedAt: serverTimestamp()
+            });
+          });
+
+          alert("Acesso aprovado!");
+          await loadAccessRequests();
+
+        } catch (error) {
+          console.error("ERRO AO APROVAR:", error);
+          alert("Não foi possível aprovar. Verifique as permissões.");
+        }
+      };
+
+      const reject = document.createElement("button");
+      reject.type = "button";
+      reject.textContent = "Rejeitar";
+
+      reject.onclick = async () => {
+        if (!confirm("Rejeitar a solicitação de " + request.name + "?")) return;
+
+        try {
+          await updateDoc(doc(db, "accessRequests", item.id), {
+            status: "rejected",
+            reviewedAt: serverTimestamp()
+          });
+
+          await loadAccessRequests();
+
+        } catch (error) {
+          console.error("ERRO AO REJEITAR:", error);
+          alert("Não foi possível rejeitar. Verifique as permissões.");
+        }
+      };
+
+      row.append(info, approve, reject);
+      list.append(row);
+    });
+
+  } catch (error) {
+    console.error("ERRO AO CARREGAR SOLICITAÇÕES:", error);
+    list.textContent = "Não foi possível carregar as solicitações.";
+  }
+}
+
+$("addMemberBtn").onclick = async () => {
+  const name = $("newMemberName").value.trim();
+
+  if (!name) {
+    alert("Digite o nome do participante.");
+    return;
+  }
+
+  try {
+    const existing = await getDocs(
+      query(
+        collection(db, "participantSlots"),
+        where("name", "==", name)
+      )
+    );
+
+    if (!existing.empty || FAMILY_ORDER.includes(name)) {
+      alert("Esse participante já está cadastrado.");
+      return;
+    }
+
+    const slotRef = doc(collection(db, "participantSlots"));
+    const stateRef = doc(db, "settings", "rotation");
+
+    await runTransaction(db, async tx => {
+      const stateSnap = await tx.get(stateRef);
+      const data = stateSnap.exists() ? stateSnap.data() : {};
+
+      const order = Array.isArray(data.familyOrder)
+        ? [...data.familyOrder]
+        : [...FAMILY_ORDER];
+
+      if (order.includes(name)) {
+        throw new Error("Esse participante já está no rodízio.");
+      }
+
+      order.push(name);
+
+      tx.set(slotRef, {
+        name,
+        active: true,
+        claimedBy: null,
+        createdAt: serverTimestamp()
+      });
+
+      tx.set(stateRef, {
+        familyOrder: order,
+        nextIndex: Number(data.nextIndex || 0),
+        lastAssigned: data.lastAssigned || null,
+        returnedTurns: Array.isArray(data.returnedTurns)
+          ? data.returnedTurns
+          : [],
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+    });
+
+    FAMILY_ORDER = [...FAMILY_ORDER, name];
+    savedFamilyOrder = [...FAMILY_ORDER];
+
+    $("newMemberName").value = "";
+    renderRotation();
+    await loadRegisteredMembers();
+
+    alert("Participante cadastrado e adicionado ao final do rodízio!");
+
+  } catch (error) {
+    console.error("ERRO AO CADASTRAR:", error);
+    alert("Não foi possível cadastrar. Verifique as permissões.");
+  }
+};
 function listenAppointments() {
   if (unsubscribeAppointments) unsubscribeAppointments();
 
@@ -430,6 +681,62 @@ $("saveReportBtn").onclick = async () => {
     toast("Não foi possível salvar o relato.");
   }
 };
+let pendingAccessUser = null;
+$("requestAccessBtn").onclick = async () => {
+  const user = pendingAccessUser;
+  const slotId = $("participantNameSelect").value;
+
+  if (!user) {
+    alert("Entre primeiro com sua conta Google.");
+    return;
+  }
+
+  if (!slotId) {
+    alert("Selecione seu nome.");
+    return;
+  }
+
+  try {
+    const requestRef = doc(db, "accessRequests", user.uid);
+    const existing = await getDoc(requestRef);
+
+    if (existing.exists() &&
+        existing.data().status === "pending") {
+      $("accessRequestMessage").textContent =
+        "Sua solicitação já está aguardando aprovação.";
+      return;
+    }
+
+    const slotSnap = await getDoc(
+      doc(db, "participantSlots", slotId)
+    );
+
+    if (!slotSnap.exists() ||
+        slotSnap.data().active !== true ||
+        slotSnap.data().claimedBy) {
+      alert("Este participante não está disponível.");
+      return;
+    }
+
+    await setDoc(requestRef, {
+      uid: user.uid,
+      slotId,
+      name: slotSnap.data().name,
+      email: user.email || "",
+      status: "pending",
+      requestedAt: serverTimestamp()
+    });
+
+    $("accessRequestMessage").textContent =
+      "Solicitação enviada! Aguarde a aprovação do administrador.";
+
+    $("requestAccessBtn").disabled = true;
+
+  } catch (error) {
+    console.error("ERRO AO SOLICITAR ACESSO:", error);
+    alert("Não foi possível enviar. As permissões do Firebase ainda precisam ser atualizadas.");
+  }
+};
 console.log("CHEGOU AO OBSERVADOR DE LOGIN");
 
 onAuthStateChanged(auth, async user => {
@@ -455,16 +762,51 @@ onAuthStateChanged(auth, async user => {
     );
 
     if (!memberSnap.exists() || memberSnap.data().active !== true) {
-      const motivo = !memberSnap.exists()
-        ? "Documento não encontrado"
-        : "Cadastro encontrado, mas active não é true";
+  pendingAccessUser = user;
 
-      $("loginMessage").textContent = motivo + " | UID: " + user.uid;
-      await signOut(auth);
-      return;
-    }
+  show("appView", false);
+  show("loginView");
+  show("logoutBtn", false);
+  show("accessRequestArea");
+$("requestAccessBtn").disabled = false;
+  $("loginMessage").textContent =
+    "Sua conta Google ainda não tem acesso aprovado.";
+
+  $("accessRequestMessage").textContent = "";
+
+  const select = $("participantNameSelect");
+  select.innerHTML =
+    '<option value="">Carregando participantes...</option>';
+
+  try {
+    const slotsSnap = await getDocs(
+      collection(db, "participantSlots")
+    );
+
+    select.innerHTML =
+      '<option value="">Selecione seu nome</option>';
+
+    slotsSnap.forEach(item => {
+      const slot = item.data();
+
+      if (slot.active === true && !slot.claimedBy) {
+        const option = document.createElement("option");
+        option.value = item.id;
+        option.textContent = slot.name;
+        select.append(option);
+      }
+    });
+  } catch (error) {
+    console.error("ERRO AO CARREGAR NOMES:", error);
+    $("accessRequestMessage").textContent =
+      "Não foi possível carregar os participantes.";
+  }
+
+  return;
+}
 
     currentMember = {uid: user.uid, ...memberSnap.data()};
+    show("accessRequestArea", false);
 const rotationSnap = await getDoc(doc(db, "settings", "rotation"));
 
 if (rotationSnap.exists()) {
@@ -485,7 +827,10 @@ if (rotationSnap.exists()) {
         : "Você pode acompanhar a agenda e registrar compromissos.";
 
     show("adminArea", currentMember.role === "admin");
-
+if (currentMember.role === "admin") {
+  await loadRegisteredMembers();
+  await loadAccessRequests();
+}
     renderRotation();
     listenAppointments();
     renderFamily();
