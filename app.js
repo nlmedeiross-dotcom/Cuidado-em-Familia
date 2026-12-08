@@ -297,7 +297,6 @@ async function loadRegisteredMembers() {
 
   try {
     let snap = await getDocs(collection(db, "participantSlots"));
-
     const existingSlots = new Map();
 
     snap.forEach(item => {
@@ -316,7 +315,6 @@ async function loadRegisteredMembers() {
             : null,
           createdAt: serverTimestamp()
         });
-
       } else if (name === currentMember.name) {
         const slotData = existingSlot.data();
 
@@ -324,23 +322,148 @@ async function loadRegisteredMembers() {
           await updateDoc(existingSlot.ref, {
             claimedBy: currentMember.uid
           });
-        } else if (slotData.claimedBy !== currentMember.uid) {
-          throw new Error(
-            "O nome do administrador já está vinculado a outra conta."
-          );
         }
       }
     }
 
     snap = await getDocs(collection(db, "participantSlots"));
-
     list.innerHTML = "";
 
     snap.forEach(item => {
       const data = item.data();
       const row = document.createElement("div");
       row.className = "item";
-      row.textContent = data.name || "Nome não informado";
+
+      const info = document.createElement("span");
+      info.textContent = data.name +
+        (data.active ? " — Ativo" : " — Desativado");
+
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.textContent = data.active ? "Desativar" : "Reativar";
+
+      if (data.name === currentMember.name) {
+        toggle.disabled = true;
+      }
+
+      toggle.onclick = async () => {
+        const ativar = data.active !== true;
+
+        if (!confirm(
+          (ativar ? "Reativar " : "Desativar ") +
+          data.name + "?"
+        )) return;
+
+        try {
+          let updatedOrder = [];
+
+          await runTransaction(db, async tx => {
+            const stateRef = doc(db, "settings", "rotation");
+            const slotRef = doc(db, "participantSlots", item.id);
+
+            const stateSnap = await tx.get(stateRef);
+            const slotSnap = await tx.get(slotRef);
+
+            if (!stateSnap.exists() || !slotSnap.exists()) {
+              throw new Error("Cadastro ou rodízio não encontrado.");
+            }
+
+            const slot = slotSnap.data();
+            const state = stateSnap.data();
+            const memberId = slot.claimedBy;
+
+            let memberSnap = null;
+            let memberRef = null;
+
+            if (memberId) {
+              memberRef = doc(db, "members", memberId);
+              memberSnap = await tx.get(memberRef);
+
+              if (memberSnap.exists() &&
+                  memberSnap.data().role !== "member") {
+                throw new Error("Não é possível alterar uma conta administradora.");
+              }
+            }
+
+            const order = [...state.familyOrder];
+            const returned = [...(state.returnedTurns || [])];
+
+            if (ativar) {
+              if (!order.includes(slot.name)) {
+                order.push(slot.name);
+              }
+            } else {
+              if (order.length <= 1) {
+                throw new Error("É necessário manter pelo menos um participante.");
+              }
+
+              const removedIndex = order.indexOf(slot.name);
+
+              if (removedIndex !== -1) {
+                const nextIndex = state.nextIndex;
+                order.splice(removedIndex, 1);
+
+                if (removedIndex < nextIndex) {
+                  state.nextIndex--;
+                } else if (removedIndex === nextIndex) {
+                  state.nextIndex = removedIndex;
+                }
+
+                if (state.nextIndex >= order.length) {
+                  state.nextIndex = 0;
+                }
+              }
+
+              const filtered = returned.filter(
+                name => name !== slot.name
+              );
+
+              tx.update(stateRef, {
+                familyOrder: order,
+                nextIndex: state.nextIndex,
+                returnedTurns: filtered,
+                updatedAt: serverTimestamp()
+              });
+            }
+
+            if (ativar) {
+              tx.update(stateRef, {
+                familyOrder: order,
+                nextIndex: Math.min(
+                  state.nextIndex,
+                  order.length - 1
+                ),
+                updatedAt: serverTimestamp()
+              });
+            }
+
+            tx.update(slotRef, { active: ativar });
+
+            if (memberSnap && memberSnap.exists()) {
+              tx.update(memberRef, { active: ativar });
+            }
+
+            updatedOrder = order;
+          });
+
+          FAMILY_ORDER = [...updatedOrder];
+          savedFamilyOrder = [...updatedOrder];
+
+          renderRotation();
+          renderFamily();
+          await loadRegisteredMembers();
+
+          alert(ativar
+            ? "Participante reativado!"
+            : "Participante desativado!");
+
+        } catch (error) {
+          console.error("ERRO AO ALTERAR PARTICIPANTE:", error);
+          alert("Não foi possível alterar: " + error.message);
+        }
+      };
+
+      row.append(info, toggle);
       list.append(row);
     });
 
@@ -828,7 +951,7 @@ if (rotationSnap.exists()) {
 
     show("adminArea", currentMember.role === "admin");
 if (currentMember.role === "admin") {
-  await loadRegisteredMembers();
+  await "ERRO AO CARREGAR PARTICI();
   await loadAccessRequests();
 }
     renderRotation();
