@@ -951,7 +951,7 @@ if (rotationSnap.exists()) {
 
     show("adminArea", currentMember.role === "admin");
 if (currentMember.role === "admin") {
-  await "ERRO AO CARREGAR PARTICI();
+  await loadRegisteredMembers();
   await loadAccessRequests();
 }
     renderRotation();
