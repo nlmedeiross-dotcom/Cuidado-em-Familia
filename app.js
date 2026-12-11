@@ -1170,6 +1170,15 @@ $("appointmentForm").onsubmit=async ev=>{
 const stateSnap=await tx.get(stateRef);
 
 const rotationData=stateSnap.exists()?stateSnap.data():{};
+
+const familyOrder=Array.isArray(rotationData.familyOrder)
+  ? rotationData.familyOrder
+  : FAMILY_ORDER;
+
+if(!familyOrder.length) {
+  throw new Error("Não há participantes ativos no rodízio.");
+}
+
 const index=Number(rotationData.nextIndex||0);
 const returnedTurns=Array.isArray(rotationData.returnedTurns)
   ? [...rotationData.returnedTurns]
@@ -1179,11 +1188,11 @@ const usingReturnedTurn=returnedTurns.length>0;
 
 const assignee=usingReturnedTurn
   ? returnedTurns.shift()
-  : FAMILY_ORDER[index%FAMILY_ORDER.length];
+  : familyOrder[index%familyOrder.length];
 
 const nextIndex=usingReturnedTurn
   ? index
-  : (index+1)%FAMILY_ORDER.length;
+  : (index+1)%familyOrder.length;
 
 const appointmentRef=doc(collection(db,"appointments"));
 
