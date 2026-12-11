@@ -256,14 +256,13 @@ const returnedTurns = oldReturned.map(name => {
        
         
 
-        tx.set(stateRef, {
-          familyOrder: [...FAMILY_ORDER],
-          nextIndex,
-          returnedTurns,
-          lastAssigned: data.lastAssigned || null,
-          updatedAt: serverTimestamp()
-        }, { merge: true });
-      });
+      tx.set(stateRef,{
+  familyOrder,
+  nextIndex,
+  lastAssigned:assignee,
+  returnedTurns,
+  updatedAt:serverTimestamp()
+});
 
       savedFamilyOrder = [...FAMILY_ORDER];
       toast("Nova ordem do rodízio salva!");
