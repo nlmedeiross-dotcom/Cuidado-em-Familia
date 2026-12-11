@@ -699,7 +699,34 @@ function listenAppointments() {
   onSnapshot(noticesQuery, snap => {
     const list = $("notifications-list");
     if (!list) return;
+if (currentMember?.role === "admin" && !$("clearNoticesBtn")) {
+      const clearButton = document.createElement("button");
+      clearButton.id = "clearNoticesBtn";
+      clearButton.type = "button";
+      clearButton.textContent = "Limpar avisos";
 
+      clearButton.onclick = async () => {
+        try {
+          const q = query(
+            collection(db, "auditLog"),
+            where("action", "==", "attendance_confirmed")
+          );
+
+          const oldNotices = await getDocs(q);
+
+          await Promise.all(
+            oldNotices.docs.map(item => deleteDoc(item.ref))
+          );
+
+          toast("Avisos limpos!");
+        } catch (error) {
+          console.error("ERRO AO LIMPAR AVISOS:", error);
+          toast("Não foi possível limpar os avisos.");
+        }
+      };
+
+      list.parentElement.insertBefore(clearButton, list);
+    }
     list.innerHTML = "";
     const notices = [];
 
