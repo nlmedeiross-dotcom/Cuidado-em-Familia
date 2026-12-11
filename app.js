@@ -1002,7 +1002,7 @@ function renderAppointmentList(target,items){
     const h=document.createElement("h3");h.textContent=`${a.kind} — ${a.parent}`;
     const p=document.createElement("p");p.textContent=`${when} · Responsável: ${a.assignee||"A definir"}`;
     const p2=document.createElement("p");p2.textContent=[a.professional,a.notes].filter(Boolean).join(" · ");
-    left.append(h,p,p2);const tag=document.createElement("span");tag.className="tag";tag.textContent=a.status||"Agendado";d.append(left,tag);
+    left.append(h,p,p2);const tag=document.createElement("span");tag.className="tag";tag.textContent = a.archived ? "Arquivado" : (a.status || "Agendado");d.append(left,tag);
 if(currentMember && a.assignee===currentMember.name && !a.attendanceConfirmed){
   const confirmBtn=document.createElement("button");
   confirmBtn.textContent="Confirmar presença";
@@ -1127,7 +1127,33 @@ if(currentMember && currentMember.role==="admin" && a.status==="Agendado"){
   };
   d.append(btn);
 }
+if (
+  currentMember?.role === "admin" &&
+  a.date?.toDate &&
+  a.date.toDate() < new Date() &&
+  !a.archived
+) {
+  const archiveBtn = document.createElement("button");
+  archiveBtn.textContent = "Arquivar";
+  archiveBtn.type = "button";
 
+  archiveBtn.onclick = async () => {
+    try {
+      await updateDoc(doc(db, "appointments", a.id), {
+        archived: true,
+        archivedAt: serverTimestamp(),
+        archivedBy: currentMember.uid
+      });
+
+      toast("Compromisso arquivado!");
+    } catch (error) {
+      console.error("ERRO AO ARQUIVAR:", error);
+      toast("Não foi possível arquivar.");
+    }
+  };
+
+  d.append(archiveBtn);
+}
 el.append(d);
   });
 }
