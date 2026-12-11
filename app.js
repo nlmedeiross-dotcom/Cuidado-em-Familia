@@ -263,7 +263,7 @@ const returnedTurns = oldReturned.map(name => {
   returnedTurns,
   updatedAt:serverTimestamp()
 });
-
+      });
       savedFamilyOrder = [...FAMILY_ORDER];
       toast("Nova ordem do rodízio salva!");
       renderRotation();
