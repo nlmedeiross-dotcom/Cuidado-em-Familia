@@ -670,21 +670,28 @@ function listenAppointments() {
   );
 
   unsubscribeAppointments = onSnapshot(q, snap => {
-    const upcoming = [];
-    const history = [];
+const upcoming = [];
+const history = [];
+const archived = [];
 
-    snap.forEach(d => {
-      const a = {id: d.id, ...d.data()};
-      (a.date?.toDate && a.date.toDate() < new Date()
-        ? history
-        : upcoming).push(a);
-    });
+snap.forEach(d => {
+  const a = {id: d.id, ...d.data()};
 
-    renderAppointmentList("appointments", upcoming);
-    renderAppointmentList("historyList", history.reverse());
+  if (a.archived === true) {
+    archived.push(a);
+  } else if (a.date?.toDate && a.date.toDate() < new Date()) {
+    history.push(a);
+  } else {
+    upcoming.push(a);
+  }
+});
 
-    currentAppointments = [...upcoming, ...history];
-    renderCalendar(currentAppointments);
+renderAppointmentList("appointments", upcoming);
+renderAppointmentList("historyList", history.reverse());
+renderAppointmentList("filesList", archived.reverse());
+
+currentAppointments = [...upcoming, ...history];
+renderCalendar(currentAppointments);
   }, e => {
     console.error("ERRO NA AGENDA:", e);
     toast("Não foi possível sincronizar a agenda.");
