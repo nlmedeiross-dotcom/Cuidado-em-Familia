@@ -1210,6 +1210,7 @@ tx.set(appointmentRef,{
 });
 
 tx.set(stateRef,{
+  familyOrder,
   nextIndex,
   lastAssigned:assignee,
   returnedTurns,
